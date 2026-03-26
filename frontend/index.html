@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>拠点情報 自動収集ツール</title>
+<link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #f0f2f7;
+    --surface: #ffffff;
+    --surface2: #f7f8fc;
+    --border: #e2e6f0;
+    --accent: #2563eb;
+    --accent-dark: #1d4ed8;
+    --accent-light: #eff6ff;
+    --text: #1e2840;
+    --text-sub: #64748b;
+    --text-muted: #94a3b8;
+    --success: #059669;
+    --success-light: #ecfdf5;
+    --warning: #d97706;
+    --error: #dc2626;
+    --error-light: #fef2f2;
+    --shadow: 0 1px 3px rgba(0,0,0,0.08), 0 4px 16px rgba(0,0,0,0.06);
+    --shadow-lg: 0 4px 6px rgba(0,0,0,0.05), 0 10px 40px rgba(0,0,0,0.1);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Zen Kaku Gothic New', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+  }
+
+  /* Header */
+  .header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 0 32px;
+    height: 60px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    box-shadow: 0 1px 0 var(--border);
+  }
+  .header-logo {
+    width: 32px; height: 32px;
+    background: var(--accent);
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 16px;
+    flex-shrink: 0;
+  }
+  .header h1 { font-size: 15px; font-weight: 700; color: var(--text); }
+  .header p { font-size: 12px; color: var(--text-sub); margin-left: 4px; }
+
+  /* Main layout */
+  .main { max-width: 960px; margin: 0 auto; padding: 32px 24px; }
+
+  /* Card */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 28px;
+    box-shadow: var(--shadow);
+    margin-bottom: 20px;
+  }
+  .card-title {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--text-sub);
+    margin-bottom: 20px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .card-title::before {
+    content: "";
+    display: block;
+    width: 3px; height: 14px;
+    background: var(--accent);
+    border-radius: 2px;
+  }
+
+  /* Form */
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .form-full { grid-column: 1 / -1; }
+  .form-group { display: flex; flex-direction: column; gap: 6px; }
+  label { font-size: 12px; font-weight: 700; color: var(--text-sub); }
+  input, select {
+    background: var(--surface2);
+    border: 1.5px solid var(--border);
+    border-radius: 10px;
+    color: var(--text);
+    font-family: inherit;
+    font-size: 14px;
+    padding: 11px 14px;
+    outline: none;
+    transition: border-color 0.15s, box-shadow 0.15s;
+    width: 100%;
+  }
+  input:focus, select:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(37,99,235,0.1);
+  }
+  input::placeholder { color: var(--text-muted); }
+  .input-hint { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+
+  /* Submit button */
+  .submit-btn {
+    width: 100%;
+    background: var(--accent);
+    border: none;
+    border-radius: 12px;
+    color: white;
+    font-family: inherit;
+    font-size: 15px;
+    font-weight: 700;
+    padding: 14px;
+    cursor: pointer;
+    margin-top: 8px;
+    transition: background 0.15s, transform 0.1s, box-shadow 0.15s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    box-shadow: 0 2px 8px rgba(37,99,235,0.3);
+  }
+  .submit-btn:hover { background: var(--accent-dark); box-shadow: 0 4px 16px rgba(37,99,235,0.4); }
+  .submit-btn:active { transform: scale(0.99); }
+  .submit-btn:disabled { background: var(--text-muted); box-shadow: none; cursor: not-allowed; }
+
+  /* Progress */
+  .progress-card { display: none; }
+  .progress-card.visible { display: block; }
+  .progress-bar-wrap {
+    background: var(--border);
+    border-radius: 99px;
+    height: 6px;
+    overflow: hidden;
+    margin-bottom: 12px;
+  }
+  .progress-bar {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent), #60a5fa);
+    border-radius: 99px;
+    width: 0%;
+    transition: width 0.4s ease;
+    animation: shimmer 1.5s infinite;
+  }
+  @keyframes shimmer {
+    0% { filter: brightness(1); }
+    50% { filter: brightness(1.2); }
+    100% { filter: brightness(1); }
+  }
+  .progress-log {
+    background: #0f172a;
+    border-radius: 10px;
+    padding: 14px 16px;
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    color: #94a3b8;
+    max-height: 140px;
+    overflow-y: auto;
+    line-height: 1.8;
+  }
+  .progress-log .log-ok { color: #34d399; }
+  .progress-log .log-info { color: #60a5fa; }
+  .progress-log .log-warn { color: #fbbf24; }
+
+  /* Results */
+  .results-card { display: none; }
+  .results-card.visible { display: block; }
+  .results-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .results-count {
+    font-size: 13px;
+    color: var(--text-sub);
+  }
+  .results-count strong { font-size: 22px; color: var(--success); }
+  .dl-btn {
+    background: var(--success);
+    border: none;
+    border-radius: 10px;
+    color: white;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    padding: 10px 20px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    transition: background 0.15s;
+    box-shadow: 0 2px 8px rgba(5,150,105,0.25);
+  }
+  .dl-btn:hover { background: #047857; }
+  .dl-btn:disabled { background: var(--text-muted); cursor: not-allowed; }
+
+  /* Filter bar */
+  .filter-bar {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+  }
+  .filter-chip {
+    background: var(--surface2);
+    border: 1.5px solid var(--border);
+    border-radius: 99px;
+    color: var(--text-sub);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 500;
+    padding: 5px 14px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .filter-chip:hover { border-color: var(--accent); color: var(--accent); }
+  .filter-chip.active {
+    background: var(--accent-light);
+    border-color: var(--accent);
+    color: var(--accent);
+    font-weight: 700;
+  }
+
+  /* Table */
+  .table-wrap { overflow-x: auto; border-radius: 10px; border: 1px solid var(--border); }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  thead th {
+    background: var(--surface2);
+    padding: 10px 12px;
+    text-align: left;
+    font-weight: 700;
+    font-size: 11px;
+    color: var(--text-sub);
+    letter-spacing: 0.5px;
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+  }
+  tbody tr { border-bottom: 1px solid var(--border); transition: background 0.1s; }
+  tbody tr:last-child { border-bottom: none; }
+  tbody tr:hover { background: var(--accent-light); }
+  td { padding: 10px 12px; vertical-align: top; line-height: 1.5; }
+  .cat-badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 10px;
+    font-weight: 700;
+    background: var(--accent-light);
+    color: var(--accent);
+    white-space: nowrap;
+  }
+  .pref-text { color: var(--text-sub); font-size: 11px; }
+  .tel-text { font-family: 'DM Mono', monospace; font-size: 11px; color: var(--text-sub); }
+
+  /* Error */
+  .error-box {
+    background: var(--error-light);
+    border: 1px solid #fca5a5;
+    border-radius: 10px;
+    padding: 14px 16px;
+    font-size: 13px;
+    color: var(--error);
+    display: none;
+  }
+  .error-box.visible { display: block; }
+
+  /* API URL notice */
+  .api-notice {
+    background: #fffbeb;
+    border: 1px solid #fde68a;
+    border-radius: 10px;
+    padding: 12px 16px;
+    font-size: 12px;
+    color: #92400e;
+    margin-bottom: 20px;
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+  }
+
+  @media (max-width: 640px) {
+    .form-grid { grid-template-columns: 1fr; }
+    .main { padding: 20px 16px; }
+  }
+</style>
+</head>
+<body>
+
+<header class="header">
+  <div class="header-logo">🏢</div>
+  <h1>拠点情報 自動収集ツール</h1>
+  <p>— URLを入れるだけで全国拠点をExcel出力</p>
+</header>
+
+<main class="main">
+
+  <!-- API URL 設定案内 -->
+  <div class="api-notice" id="apiNotice">
+    ⚠️ <span>初回セットアップ時：<strong>BACKEND_URL</strong> にRenderのAPIエンドポイントURLを設定してください（このHTMLファイルの下部 <code>const BACKEND_URL</code> を編集）</span>
+  </div>
+
+  <!-- 検索フォーム -->
+  <div class="card">
+    <div class="card-title">検索条件</div>
+    <div class="form-grid">
+      <div class="form-group form-full">
+        <label>会社名</label>
+        <input type="text" id="companyName" placeholder="例：アルフレッサ株式会社">
+      </div>
+      <div class="form-group form-full">
+        <label>拠点一覧ページのURL</label>
+        <input type="url" id="targetUrl" placeholder="例：https://www.alfresa.co.jp/company/branch/">
+        <span class="input-hint">その会社の「拠点一覧トップページ」のURLを入力してください</span>
+      </div>
+      <div class="form-group">
+        <label>探索する階層の深さ</label>
+        <select id="maxDepth">
+          <option value="2">2階層（シンプルなサイト向け）</option>
+          <option value="3" selected>3階層（標準・推奨）</option>
+          <option value="4">4階層（多層構造のサイト向け）</option>
+        </select>
+      </div>
+    </div>
+    <button class="submit-btn" id="searchBtn" onclick="startSearch()">
+      🔍　拠点情報を収集する
+    </button>
+  </div>
+
+  <!-- 進捗 -->
+  <div class="card progress-card" id="progressCard">
+    <div class="card-title">収集中...</div>
+    <div class="progress-bar-wrap">
+      <div class="progress-bar" id="progressBar"></div>
+    </div>
+    <div class="progress-log" id="progressLog"></div>
+  </div>
+
+  <!-- エラー -->
+  <div class="error-box" id="errorBox"></div>
+
+  <!-- 結果 -->
+  <div class="card results-card" id="resultsCard">
+    <div class="results-header">
+      <div class="results-count">
+        <strong id="countNum">0</strong> 件の拠点情報を取得しました
+      </div>
+      <button class="dl-btn" id="dlBtn" onclick="downloadExcel()">
+        ↓ Excelでダウンロード
+      </button>
+    </div>
+    <div class="filter-bar" id="filterBar"></div>
+    <div class="table-wrap">
+      <table id="resultsTable">
+        <thead>
+          <tr>
+            <th>カテゴリ</th>
+            <th>拠点名</th>
+            <th>都道府県</th>
+            <th>住所</th>
+            <th>電話番号</th>
+            <th>FAX</th>
+          </tr>
+        </thead>
+        <tbody id="resultsBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+</main>
+
+<script>
+// ★ RenderにデプロイしたバックエンドのURLに書き換えてください
+const BACKEND_URL = "https://branch-scraper-api.onrender.com";
+```
+
+保存する。
+
+**⑤ GitHubにfrontendもpush**
+
+コマンドプロンプトで：
+```
+cd %USERPROFILE%\Desktop\branch-scraper
+mkdir frontend
+```
+
+修正した `index.html` を `Desktop\branch-scraper\frontend\` にコピーしてから：
+```
+git add frontend
+git commit -m "add frontend"
+git push
+
+let allBranches = [];
+let currentFilter = "all";
+let lastRequest = null;
+
+function log(msg, type = "info") {
+  const el = document.getElementById("progressLog");
+  const div = document.createElement("div");
+  div.className = `log-${type}`;
+  div.textContent = `[${new Date().toLocaleTimeString()}] ${msg}`;
+  el.appendChild(div);
+  el.scrollTop = el.scrollHeight;
+}
+
+function setProgress(pct) {
+  document.getElementById("progressBar").style.width = pct + "%";
+}
+
+async function startSearch() {
+  const company = document.getElementById("companyName").value.trim();
+  const url = document.getElementById("targetUrl").value.trim();
+  const depth = parseInt(document.getElementById("maxDepth").value);
+
+  if (!company) { alert("会社名を入力してください"); return; }
+  if (!url || !url.startsWith("http")) { alert("正しいURLを入力してください"); return; }
+
+  const btn = document.getElementById("searchBtn");
+  btn.disabled = true;
+  btn.textContent = "収集中...";
+
+  // UI リセット
+  document.getElementById("progressCard").classList.add("visible");
+  document.getElementById("progressLog").innerHTML = "";
+  document.getElementById("resultsCard").classList.remove("visible");
+  document.getElementById("errorBox").classList.remove("visible");
+  setProgress(10);
+
+  lastRequest = { url, company_name: company, max_depth: depth };
+
+  log(`「${company}」の拠点情報を収集開始`, "info");
+  log(`対象URL: ${url}`, "info");
+  log(`探索階層: ${depth}階層`, "info");
+  setProgress(20);
+
+  try {
+    log("サーバーにリクエスト送信中...", "info");
+    const res = await fetch(`${BACKEND_URL}/api/scrape`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(lastRequest)
+    });
+
+    setProgress(80);
+
+    if (!res.ok) {
+      const err = await res.json();
+      throw new Error(err.detail || "サーバーエラーが発生しました");
+    }
+
+    const data = await res.json();
+    allBranches = data.branches;
+    setProgress(100);
+    log(`✓ ${data.count}件の拠点情報を取得しました`, "ok");
+    showResults();
+
+  } catch(e) {
+    const errBox = document.getElementById("errorBox");
+    errBox.textContent = `⚠️ エラー: ${e.message}`;
+    errBox.classList.add("visible");
+    log(`エラー: ${e.message}`, "warn");
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "🔍　拠点情報を収集する";
+  }
+}
+
+function showResults() {
+  document.getElementById("countNum").textContent = allBranches.length;
+  document.getElementById("resultsCard").classList.add("visible");
+
+  // カテゴリフィルター生成
+  const cats = ["all", ...new Set(allBranches.map(b => b.カテゴリ).filter(Boolean))];
+  const filterBar = document.getElementById("filterBar");
+  filterBar.innerHTML = cats.map(c => `
+    <button class="filter-chip ${c === 'all' ? 'active' : ''}"
+            onclick="applyFilter('${c}', this)">
+      ${c === 'all' ? `すべて (${allBranches.length})` : c + ` (${allBranches.filter(b => b.カテゴリ === c).length})`}
+    </button>`).join("");
+
+  renderTable(allBranches);
+}
+
+function applyFilter(cat, el) {
+  document.querySelectorAll(".filter-chip").forEach(c => c.classList.remove("active"));
+  el.classList.add("active");
+  currentFilter = cat;
+  const filtered = cat === "all" ? allBranches : allBranches.filter(b => b.カテゴリ === cat);
+  renderTable(filtered);
+}
+
+function renderTable(branches) {
+  const tbody = document.getElementById("resultsBody");
+  tbody.innerHTML = branches.map(b => `
+    <tr>
+      <td><span class="cat-badge">${b.カテゴリ || "拠点"}</span></td>
+      <td>${b.拠点名 || "—"}</td>
+      <td class="pref-text">${b.都道府県 || "—"}</td>
+      <td>${b.住所 || "—"}</td>
+      <td class="tel-text">${b.電話番号 || "—"}</td>
+      <td class="tel-text">${b.FAX || "—"}</td>
+    </tr>`).join("");
+}
+
+async function downloadExcel() {
+  if (!lastRequest) return;
+  const btn = document.getElementById("dlBtn");
+  btn.disabled = true;
+  btn.textContent = "生成中...";
+  try {
+    const res = await fetch(`${BACKEND_URL}/api/scrape/excel`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(lastRequest)
+    });
+    if (!res.ok) throw new Error("Excel生成に失敗しました");
+    const blob = await res.blob();
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `${lastRequest.company_name}_拠点リスト_${new Date().toISOString().slice(0,10)}.xlsx`;
+    a.click();
+  } catch(e) {
+    alert(e.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "↓ Excelでダウンロード";
+  }
+}
+</script>
+</body>
+</html>
